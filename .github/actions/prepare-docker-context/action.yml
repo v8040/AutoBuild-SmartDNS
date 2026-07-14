@@ -1,0 +1,24 @@
+name: "Prepare Docker context"
+description: "Stage SmartDNS binaries and config for the Docker build"
+
+inputs:
+  artifacts_dir:
+    required: false
+    default: "artifacts"
+
+runs:
+  using: "composite"
+  steps:
+    - name: "Prepare context"
+      shell: bash
+      env:
+        ARTIFACTS_DIR: ${{ inputs.artifacts_dir }}
+      run: |
+        mkdir -p bin/{amd64,386,arm64,arm/{v5,v7}} etc
+        for ITEM in 'x86_64:amd64' 'x86:386' 'aarch64:arm64' 'armel:arm/v5' 'armhf:arm/v7'; do
+          SRC=${ITEM%:*}
+          DST=${ITEM#*:}
+          mv "$ARTIFACTS_DIR/smartdns-$SRC" "bin/$DST/smartdns"
+        done
+        printf 'bind [::]:53\nlog-level info\n' >etc/smartdns.conf
+        chmod -R +x bin

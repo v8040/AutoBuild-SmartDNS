@@ -1,0 +1,11 @@
+*
+!*/
+
+!/.gitignore
+!/AGENTS.md
+!/README.md
+!/LICENSE
+!/Dockerfile
+
+!/.github/actions/*/action.yml
+!/.github/workflows/*.yml

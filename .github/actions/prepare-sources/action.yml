@@ -1,0 +1,32 @@
+name: "Prepare sources and toolchain"
+description: "Fetch SmartDNS, OpenSSL and Bootlin toolchain"
+
+inputs:
+  bootlin_arch:
+    required: true
+  token:
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - name: "Fetch dependencies"
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        BOOTLIN_ARCH: ${{ inputs.bootlin_arch }}
+      run: |
+        git clone -q --depth 1 'https://github.com/pymumu/smartdns.git' smartdns
+        OPENSSL_LATEST=$(gh api repos/openssl/openssl/releases --jq 'first(.[].tag_name | select(test("^openssl-3\\.([4-9]|[1-9][0-9]+)"))) // empty')
+        curl -fsSLo "$OPENSSL_LATEST.tar.gz" "https://github.com/openssl/openssl/releases/download/$OPENSSL_LATEST/$OPENSSL_LATEST.tar.gz"
+        tar -zxf "$OPENSSL_LATEST.tar.gz"
+        BASE_URL="https://toolchains.bootlin.com/downloads/releases/toolchains/$BOOTLIN_ARCH/tarballs/"
+        LATEST_FILE=$(curl -sL "$BASE_URL" | grep -oE '[a-zA-Z0-9_-]+--musl--stable-[0-9]{4}\.[0-9]{2}-[0-9]+\.tar\.(xz|bz2)' | sort -V | tail -n 1)
+        curl -fsSLo 'toolchain.archive' "$BASE_URL$LATEST_FILE"
+        tar -xf 'toolchain.archive'
+        TOOLCHAIN_DIR="${LATEST_FILE%.tar.*}"
+        GCC_PATH=$(find "$PWD/$TOOLCHAIN_DIR/bin" -name '*-gcc' | sort | head -n 1)
+        REAL_CROSS_PREFIX=$(basename "$GCC_PATH" | sed 's/-gcc$//')
+        echo "OPENSSL_LATEST=$OPENSSL_LATEST" >>"$GITHUB_ENV"
+        echo "$PWD/$TOOLCHAIN_DIR/bin" >>"$GITHUB_PATH"
+        echo "CROSS_PREFIX=$REAL_CROSS_PREFIX" >>"$GITHUB_ENV"
